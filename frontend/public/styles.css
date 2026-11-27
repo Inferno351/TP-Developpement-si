@@ -1,0 +1,7 @@
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.list-group-item.active small {
+  color: rgba(255, 255, 255, 0.85);
+}

@@ -1,0 +1,60 @@
+services:
+  mariadb:
+    image: mariadb:11.4
+    container_name: process_mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_secret}
+      MARIADB_DATABASE: ${DB_NAME:-process_monitor}
+      MARIADB_USER: ${DB_USER:-monitor_user}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-monitor_password}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - process_net
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: process_backend
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      DB_HOST: mariadb
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-monitor_user}
+      DB_PASSWORD: ${DB_PASSWORD:-monitor_password}
+      DB_NAME: ${DB_NAME:-process_monitor}
+      MODBUS_SIMULATE: ${MODBUS_SIMULATE:-true}
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - process_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: process_frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    networks:
+      - process_net
+
+volumes:
+  mariadb_data:
+
+networks:
+  process_net:
+    driver: bridge
